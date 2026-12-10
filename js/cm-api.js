@@ -3,8 +3,8 @@ import { app } from "../../scripts/app.js";
 import { sleep, customConfirm, customAlert, handle403Response, show_message, sanitizeHTML, md5 } from "./common.js";
 
 // Enable a disabled node pack as the Enable button of the Custom Nodes Manager does: find the pack
-// in the node list, put it in the queue, and wait until the queue has finished it.
-// Returns undefined when the pack was enabled, or the reason when it was not.
+// in the node list, put it in the queue, and wait until the queue has reserved its enable for the restart.
+// Returns undefined when the enable was reserved, or the reason when it was not.
 async function enableNodePack(target) {
 	const list = await api.fetchApi(`/customnode/getlist?mode=cache&skip_update=true`);
 	if(list.status != 200) {
@@ -45,7 +45,7 @@ async function enableNodePack(target) {
 		};
 	});
 
-	// A node pack from the registry is enabled while the install request is handled, and reported then.
+	// The enable of a node pack from the registry is reserved while the install request is handled, and reported then.
 	api.addEventListener("cm-queue-status", listener);
 	try {
 		await api.fetchApi('/manager/queue/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' } });

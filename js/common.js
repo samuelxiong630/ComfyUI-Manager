@@ -262,7 +262,7 @@ export async function install_via_git_url(url, manager_dialog) {
 		return;
 	}
 
-	show_message(`Wait...<BR><BR>Installing '${url}'`);
+	show_message(`Wait...<BR><BR>Reserving the install of '${sanitizeHTML(url)}'`);
 
 	const res = await api.fetchApi("/customnode/install/git_url", {
 		method: "POST",
@@ -276,7 +276,8 @@ export async function install_via_git_url(url, manager_dialog) {
 	}
 
 	if(res.status == 200) {
-		show_message(`'${url}' is installed<BR>To apply the installed custom node, please <button id='cm-reboot-button4'><font size='3px'>RESTART</font></button> ComfyUI.`);
+		setNeedRestart(true);
+		show_message(`The install of '${sanitizeHTML(url)}' is reserved.<BR>To carry it out, please <button id='cm-reboot-button4'><font size='3px'>RESTART</font></button> ComfyUI.`);
 
 		const rebootButton = document.getElementById('cm-reboot-button4');
 		const self = this;
@@ -535,6 +536,72 @@ let need_restart = false;
 
 export function setNeedRestart(value) {
 	need_restart = value;
+}
+
+const RESERVED_KINDS = {install: 'Install', reinstall: 'Reinstall', uninstall: 'Uninstall', update: 'Update', fix: 'Fix', enable: 'Enable', disable: 'Disable'};
+
+export const COMFYUI_KEY = '/comfyui';
+
+export const RESTART_MESSAGE = "The actions are reserved. Restart ComfyUI to carry them out, then refresh the browser.";
+
+export function reservationKey(pack) {
+	return pack.version == 'unknown' ? pack.files[0].split('/').pop() : pack.id;
+}
+
+export function reservedLabel(reserved, pack) {
+	if((reserved.kind == 'install' || reserved.kind == 'enable') && reserved.version != 'unknown' && pack.state == 'enabled') {
+		return `Switch to ${sanitizeHTML(String(reserved.version))} reserved`;
+	}
+	return `${RESERVED_KINDS[reserved.kind]} reserved`;
+}
+
+export async function getReserved() {
+	const res = await fetchData('/manager/reserved');
+	return res.error ? null : res.data;
+}
+
+export function announceReserved(data) {
+	if(!data) {
+		return;
+	}
+
+	if(Object.keys(data.reserved).length > 0) {
+		setNeedRestart(true);
+	}
+	showFailedReservedActions(data);
+}
+
+export async function cancelReservation(key) {
+	const res = await api.fetchApi('/manager/reserved/cancel', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ id: key })
+	});
+
+	if(res.status == 403) {
+		await handle403Response(res);
+	}
+	else if(res.status != 200 && res.status != 404) {
+		show_message(`Failed to cancel the reserved action of '${sanitizeHTML(String(key))}'.<BR>${sanitizeHTML(await res.text())}`);
+	}
+}
+
+const SHOWN_APPLY = "comfyui-manager.reserved-actions-shown";
+
+function showFailedReservedActions({ last_result, last_applied_at }) {
+	if(!last_applied_at || localStorage.getItem(SHOWN_APPLY) == last_applied_at) {
+		return;
+	}
+
+	localStorage.setItem(SHOWN_APPLY, last_applied_at);
+	const failed = Object.entries(last_result).filter(([key, result]) => result.status == 'error');
+	if(failed.length == 0) {
+		return;
+	}
+
+	const items = failed.map(([key, result]) =>
+		`<li>${key == COMFYUI_KEY ? 'ComfyUI' : sanitizeHTML(String(key))} (${sanitizeHTML(String(result.kind))}): ${sanitizeHTML(String(result.msg))}</li>`);
+	show_message(`These reserved actions failed at the last start:<ul>${items.join('')}</ul>`);
 }
 
 async function onReconnected(event) {

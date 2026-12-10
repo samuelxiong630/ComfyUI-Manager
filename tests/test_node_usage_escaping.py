@@ -173,7 +173,7 @@ class NodeUsageSinkEscapingTest(unittest.TestCase):
     def _run_panel(self, action, packs=None, status=500):
         """Run the production data, operation and rendering methods with stubbed I/O."""
         methods = ",\n".join(slice_braced(JS.text(ANALYZER), "\n\t" + marker) for marker in [
-            "async loadData()", "async installModels(list, btn)", "async uninstallModels(list, btn)",
+            "async loadData()", "async uninstallModels(list, btn)",
             "showUsageDetails(rowItem)", "showError(err)", "showMessage(msg, color)", "showStatus(msg, color)",
         ])
         return run_node("""
@@ -217,21 +217,6 @@ class NodeUsageSinkEscapingTest(unittest.TestCase):
         self._assert_inert(row["title"], allowed_tags=set())
         self.assertEqual(html.unescape(row["title"]), TEXT_PAYLOAD)
         self.assertEqual(row["name"], TEXT_PAYLOAD)
-
-    def test_install_progress_and_errors_escape_raw_values(self):
-        for status in (403, 500):
-            with self.subTest(status=status):
-                out = self._run_panel("await ctx.loadData(); await ctx.installModels(ctx.modelList, btn);",
-                                      {TEXT_PAYLOAD: {"state": "enabled"}}, status)
-                progress = out["elements"][".nu-manager-status"]["innerHTML"]
-                self._assert_inert(progress, allowed_tags=set())
-                self.assertEqual(html.unescape(progress), f"Install {TEXT_PAYLOAD} ...")
-                errors = [out["elements"][".nu-manager-message"]["innerHTML"], out["messages"]["dialog"]]
-                for error in errors:
-                    self._assert_inert(error, allowed_tags={"font"})
-                    self.assertIn(f"'{TEXT_PAYLOAD}': ", html.unescape(error))
-                    if status == 500:
-                        self.assertIn(": " + TEXT_PAYLOAD, html.unescape(error))
 
     def test_flyover_escapes_workflow_filename(self):
         for filename in (TEXT_PAYLOAD, "workflow <Flux> & friends.json"):

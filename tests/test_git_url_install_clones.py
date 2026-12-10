@@ -50,7 +50,7 @@ if installed:
     (nodes / installed).mkdir(parents=True)
     (nodes / installed / 'pyproject.toml').write_text('[project]\\nname = "zz-pack"\\nversion = "1.0.0"\\n')
     (nodes / installed / '.tracking').write_text('pyproject.toml')
-result = asyncio.run(manager_core.gitclone_install('https://git.example.invalid/grp/zz-pack', instant_execution=True, no_deps=True))
+result = asyncio.run(manager_core.gitclone_install('https://git.example.invalid/grp/zz-pack', no_deps=True))
 left = {str(path.relative_to(nodes)): 'the tip' if git(path, 'rev-parse', 'HEAD') == tip else 'a clone' for path in nodes.rglob('*') if (path / '.git').is_dir()}
 left.update({str(path.relative_to(nodes)): 'version 1.0.0' for path in nodes.rglob('*') if (path / '.tracking').is_file()})
 print(json.dumps({'installed': result.result, 'left': left, 'asked the registry for': asked, 'flags of the clone': flags}))
@@ -65,7 +65,7 @@ def install_by_url(folder_of_a_version=None, clone_works=True, channel=()):
     return _run_child(SCRIPT.replace('FOLDER_OF_A_VERSION', repr(folder_of_a_version)).replace('CLONE_WORKS', repr(clone_works)).replace('LISTED_BY_THE_CHANNEL', repr(list(channel))))
 
 
-CLONED = {'installed': True, 'asked the registry for': [], 'flags of the clone': [{'instant_execution': True, 'no_deps': True}]}
+CLONED = {'installed': True, 'asked the registry for': [], 'flags of the clone': [{'no_deps': True}]}
 
 
 def test_url_of_a_repository_that_the_registry_lists_is_cloned():
